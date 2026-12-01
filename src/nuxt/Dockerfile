@@ -1,7 +1,10 @@
 # ==============================
 # Build Stage
 # ==============================
-FROM node:lts-alpine AS build
+# Bygg native (BUILDPLATFORM) - annars körs hela bygget under QEMU
+# för arm64, vilket tar en timme eller mer. .output är JavaScript
+# och alltså arkitektur-oberoende.
+FROM --platform=$BUILDPLATFORM node:lts-alpine AS build
 WORKDIR /app
 
 # Installera dependencies
