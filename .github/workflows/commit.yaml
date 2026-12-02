@@ -86,15 +86,27 @@ jobs:
         env:
           IMAGE: ${{ needs.build-publish-image.outputs.image }}
         run: |
-          IMAGE_TRIMMED=$(echo "$IMAGE" | tr -d '\n ')
+          set -euo pipefail
+          IMAGE_TRIMMED=$(printf '%s' "$IMAGE" | tr -d '\n ')
           if [ -z "$IMAGE_TRIMMED" ]; then
             echo "::error title=Tom image::Jobbutdata 'image' är tom - vägrar skriva image: \"\" till deployment.yaml"
             exit 1
           fi
           echo "Updating image to: $IMAGE_TRIMMED"
+          # yq:s strenv() läser processmiljön, inte skalvariabler. Utan export
+          # skrivs image: "" och hela Flux-syncen blockeras av ett manifest som
+          # servern vägrar ta emot.
+          export IMAGE_TRIMMED
           yq -i \
             '.spec.template.spec.containers[0].image = strenv(IMAGE_TRIMMED)' \
             environments/prod/deployment.yaml
+          # Verifiera det som faktiskt skrevs, oavsett orsak till felet.
+          written=$(yq -r '.spec.template.spec.containers[0].image' environments/prod/deployment.yaml)
+          if [ -z "$written" ] || [ "$written" = "null" ]; then
+            echo "::error title=Image saknas::yq skrev ingen image till deployment.yaml"
+            exit 1
+          fi
+          echo "Skrev: $written"
 
       - name: Push changes
         run: |
