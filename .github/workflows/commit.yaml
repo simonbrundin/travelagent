@@ -59,8 +59,7 @@ jobs:
           echo "::notice title=Image Built::${{ steps.meta.outputs.tags }}"
 
     outputs:
-      image: |
-        ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+      image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
       tags: |
         ${{ steps.meta.outputs.tags }}
 
@@ -88,6 +87,10 @@ jobs:
           IMAGE: ${{ needs.build-publish-image.outputs.image }}
         run: |
           IMAGE_TRIMMED=$(echo "$IMAGE" | tr -d '\n ')
+          if [ -z "$IMAGE_TRIMMED" ]; then
+            echo "::error title=Tom image::Jobbutdata 'image' är tom - vägrar skriva image: \"\" till deployment.yaml"
+            exit 1
+          fi
           echo "Updating image to: $IMAGE_TRIMMED"
           yq -i \
             '.spec.template.spec.containers[0].image = strenv(IMAGE_TRIMMED)' \
